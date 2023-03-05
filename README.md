@@ -31,7 +31,13 @@ ports:
   -  
 
 # go work
+- go work use ./auth
+- 
+- 
+- -service
 - go work use ./logger-service
+- go work use ./mail-service
+- 
 
 mongoDb
 - go get go.mongodb.org/mongo-driver/mongo

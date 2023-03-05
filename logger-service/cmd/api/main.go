@@ -47,20 +47,20 @@ func main() {
 	}()
 
 	app := Config{
-		data.New(client),
+		Models: data.New(client),
 	}
 
 	// start web server	
 	//go app.serve()
+	log.Printf("starting logger service on port %s\n", webPort)
 	srv := &http.Server{
 		Addr:    fmt.Sprintf(":%s", webPort),
 		Handler: app.routes(),
 	}
 
-	log.Printf("starting logger service on port %s\n", webPort)
-	err = srv.ListenAndServe()
-	log.Println("closing...")
 
+	err = srv.ListenAndServe()
+	
 
 	if err != nil {
 		log.Panic(err)
@@ -99,6 +99,8 @@ func connectToMongo() (*mongo.Client, error) {
 		log.Println("error connecting", err)
 		return nil, err
 	}
+
+	log.Println("Connected to mongo!")
 
 	return c, nil
 }
