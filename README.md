@@ -37,9 +37,17 @@ ports:
 - -service
 - go work use ./logger-service
 - go work use ./mail-service
-- 
+- go work use ./listener-service
 
 mongoDb
 - go get go.mongodb.org/mongo-driver/mongo
 - go get go.mongodb.org/mongo-driver/mongo/options
+- 
+
+
+## mailhog
+- http://localhost:8025/
+
+#rabbitmq
+- go get github.com/rabbitmq/amqp091-go
 - 
