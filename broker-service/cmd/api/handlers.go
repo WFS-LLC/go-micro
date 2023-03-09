@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/rpc"
 
 	"github.com/jwaldner/micro/broker/event"
 )
@@ -33,6 +34,12 @@ type RequestPayload struct {
 	Auth   AuthPayload `json:"auth,omitempty"`
 	Log    LogPayload  `json:"log,omitempty"`
 	Mail   MailPayload `json:"mail,omitempty"`
+}
+
+
+type RPCPayload struct {
+	Name string
+	Data string
 }
 
 func (app *Config) Broker(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +70,9 @@ func (app *Config) HandleSubmission(w http.ResponseWriter, r *http.Request) {
 
 	case "log":
 		//app.logItem(w, requestPayload.Log)
-		app.logEventViaRabbit(w, requestPayload.Log)
+		//app.logEventViaRabbit(w, requestPayload.Log)
+		app.logEventViaRPC(w, requestPayload.Log)
+
 
 	case "mail":
 		app.mailItem(w, requestPayload.Mail)
@@ -230,5 +239,32 @@ func (app *Config) logEventViaRabbit(w http.ResponseWriter, l LogPayload) {
 	var payload jsonResponse
 	payload.Error = false
 	payload.Message = "logged via RabbitMQ"
+	app.writeJSON(w, http.StatusAccepted, payload)
+}
+
+func (app *Config) logEventViaRPC(w http.ResponseWriter, l LogPayload) {
+	client, err := rpc.Dial("tcp", "logger-service:5001") 
+	if err != nil {
+		app.errorJSON(w, err)
+		log.Printf("broker service RPC error line: %v, %s\n", 252, err)
+		return
+	}
+	
+	rpcPayload := RPCPayload {
+		Name: l.Name,
+		Data: l.Data,
+	}
+
+	var result string 
+	err = client.Call("RPCServer.LogInfo", rpcPayload,&result)
+	if err != nil {
+		app.errorJSON(w, err)
+		log.Printf("broker service RPC error line: %v, %s\n", 265, err)
+		return
+	}
+
+	var payload jsonResponse
+	payload.Error = false
+	payload.Message = "logged via RPC"
 	app.writeJSON(w, http.StatusAccepted, payload)
 }

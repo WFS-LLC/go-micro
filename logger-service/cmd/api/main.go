@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"net/rpc"
 	"time"
 
 	"github.com/jwaldner/micro/logger/data"
@@ -50,8 +52,17 @@ func main() {
 		Models: data.New(client),
 	}
 
+	// register the RPC Server
+	err = rpc.Register(new(RPCServer))
+	if err != nil {
+		log.Println(err)
+	}
+	go app.rpcListen()
+
+	// listen for gRPC requests
+	go app.gRPCListen()
+
 	// start web server	
-	//go app.serve()
 	log.Printf("starting logger service on port %s\n", webPort)
 	srv := &http.Server{
 		Addr:    fmt.Sprintf(":%s", webPort),
@@ -60,7 +71,6 @@ func main() {
 
 
 	err = srv.ListenAndServe()
-	
 
 	if err != nil {
 		log.Panic(err)
@@ -68,21 +78,26 @@ func main() {
 
 }
 
-// func (app *Config) serve() {
-// 	srv := &http.Server{
-// 		Addr:    fmt.Sprintf(":%s", webPort),
-// 		Handler: app.routes(),
-// 	}
+func(app *Config)  rpcListen() error {
+	log.Printf("starting RPC server om port %s", rpcPort)
+	listen, err := net.Listen("tcp",fmt.Sprintf("0.0.0.0:%s",rpcPort))
+	if err != nil {
+		log.Println("error listening for RPC requests",err)
+		return err	
+	}
 
-// 	log.Printf("starting logger service on port %s\n", webPort)
-// 	err := srv.ListenAndServe()
-// 	log.Println("closing...")
+	defer listen.Close()
 
+	for {
+	rpcConn, err := listen.Accept()
+	if err != nil {
+		continue
+	}
 
-// 	if err != nil {
-// 		log.Panic(err)
-// 	}
-// }
+	go rpc.ServeConn(rpcConn)
+	}
+}
+
 
 func connectToMongo() (*mongo.Client, error) {
 	// create client options
