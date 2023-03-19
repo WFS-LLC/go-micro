@@ -2,14 +2,19 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/rpc"
+	"time"
 
 	"github.com/jwaldner/micro/broker/event"
+	"github.com/jwaldner/micro/logger/logs"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 type AuthPayload struct {
@@ -49,7 +54,20 @@ func (app *Config) Broker(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = app.writeJSON(w, http.StatusOK, payload)
+	log.Println("broker service empty post")
 }
+
+
+func (app *Config) GetBroker(w http.ResponseWriter, r *http.Request) {
+	payload := jsonResponse{
+		Error:   false,
+		Message: "Get the broker",
+	}
+
+	_ = app.writeJSON(w, http.StatusOK, payload)
+	log.Println("broker service Get")
+}
+
 
 func (app *Config) HandleSubmission(w http.ResponseWriter, r *http.Request) {
 
@@ -268,3 +286,47 @@ func (app *Config) logEventViaRPC(w http.ResponseWriter, l LogPayload) {
 	payload.Message = "logged via RPC"
 	app.writeJSON(w, http.StatusAccepted, payload)
 }
+
+func (app *Config) logViaGRPC(w http.ResponseWriter, r *http.Request) {
+	
+	var requestPayload RequestPayload
+
+	err := app.readJSON(w, r, &requestPayload)
+	if err != nil {
+		app.errorJSON(w, err)
+		log.Printf("broker service GRPC error line: %v, %s\n", 279, err)
+		return
+	}
+
+	conn, err := grpc.Dial("logger-service:50001", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithBlock()) 
+	if err != nil {
+		app.errorJSON(w, err)
+		log.Printf("broker service RPC error line: %v, %s\n", 288, err)
+		return
+	}
+	defer conn.Close()
+
+	c := logs.NewLogServiceClient(conn)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	entry := &logs.Log{
+		Name: requestPayload.Log.Name,
+		Data: requestPayload.Log.Name,
+	}
+
+	_, err = c.WriteLog(ctx, &logs.LogRequest{LogEntry: entry})
+
+	if err != nil {
+		app.errorJSON(w, err)
+		log.Printf("broker service GRPC error line: %v, %s\n", 305, err)
+		return
+	}
+
+	// if we get here we have written to the log
+	var payload jsonResponse
+	payload.Error = false
+	payload.Message = "logged"
+	app.writeJSON(w, http.StatusAccepted, payload)
+}
+

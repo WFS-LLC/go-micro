@@ -6,9 +6,9 @@ services:
       dockerfile: ./../broker-service/broker-service.dockerfile
     restart: always
     ports:
-      - "8080:8081"
+      - "8080:8080"
     deploy:
-      mode: replecated
+      mode: replicated
       replicas: 1
 
   authentication-service:
@@ -30,7 +30,7 @@ services:
       dockerfile: ./../logger-service/logger-service.dockerfile
     restart: always
     deploy:
-      mode: replecated
+      mode: replicated
       replicas: 1
 
   mail-service:
@@ -39,7 +39,7 @@ services:
       dockerfile: ./../mail-service/mail-service.dockerfile
     restart: always
     deploy:
-      mode: replecated
+      mode: replicated
       replicas: 1
     environment:
       MAIL_DOMAIN: localhost
@@ -56,9 +56,20 @@ services:
       context: ./../listener-service
       dockerfile: ./../listener-service/listener-service.dockerfile
     deploy:
-      mode: replecated
+      mode: replicated
       replicas: 1
       
+  front-end:
+    build:
+      context: ./../front-end
+      dockerfile: ./../front-end/front-end.dockerfile
+    restart: always
+    ports:
+      - "8081:8081"
+    deploy:
+      mode: replicated
+      replicas: 1
+
   postgres:
         image: 'postgres:14.2'
         ports:
